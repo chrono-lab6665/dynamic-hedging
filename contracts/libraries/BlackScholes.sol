@@ -46,7 +46,7 @@ contract BlackScholes {
         bytes16 strike,
         bytes16 eToNegRT
     )
-      internal
+      public
       pure
       returns (bytes16)
     {
@@ -65,7 +65,7 @@ contract BlackScholes {
        bytes16 strike,
        bytes16 eToNegRT
      )
-        internal
+        public
         pure
         returns (bytes16 quote, bytes16 delta)
     {
@@ -85,7 +85,7 @@ contract BlackScholes {
        bytes16 strike,
        bytes16 eToNegRT
     )
-        internal
+        public
         pure
         returns (bytes16 quote, bytes16 delta)
     {
@@ -105,7 +105,7 @@ contract BlackScholes {
         bytes16 strike,
         bytes16 eToNegRT
     )
-      internal
+      public
       pure
       returns (bytes16)
     {
@@ -179,7 +179,7 @@ contract BlackScholes {
         bytes16 vol,
         bytes16 rfr
     )
-        internal
+        public
         pure
         returns (bytes16 d1, bytes16 d1Denominator)
     {
@@ -197,7 +197,7 @@ contract BlackScholes {
         bytes16 vol,
         bytes16 rfr
     )
-      internal
+      public
       pure
       returns (Intermediates memory)
     {
@@ -310,7 +310,7 @@ contract BlackScholes {
        bytes16 vol,
        bytes16 rfr,
        Types.Flavor flavor
-       ) internal view returns (bytes16) {
+       ) public view returns (bytes16) {
         (bytes16 d1,) = getD1(
             price.div(DECIMAL_PLACE),
             strike.div(DECIMAL_PLACE),
