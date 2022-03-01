@@ -83,12 +83,12 @@ contract OptionRegistry is Ownable {
         // create option storage hash
         address u = underlying;
         address s = strikeAsset;
-        bytes32 issuanceHash = getIssuanceHash(underlying, strikeAsset, expiration, flavor, strike);
+        bytes32 issuanceHash = getIssuanceHash(underlying, strikeAsset, collateral, expiration, flavor, strike);
         //address collateralAsset = collateral == address(0) ? usd : collateral;
         // check for an opyn oToken if it doesn't exist deploy it
         address series = OpynInteractions.getOrDeployOtoken(oTokenFactory, collateral, underlying, strikeAsset, formatStrikePrice(strike, collateral), expiration, flavor);
         // store the option data as a hash
-        seriesInfo[series] = Types.OptionSeries(expiration, flavor, strike, u, s);
+        seriesInfo[series] = Types.OptionSeries(expiration, flavor, strike, u, s, collateral);
         seriesAddress[issuanceHash] = series;
         emit OptionTokenCreated(series);
         return series;
@@ -288,19 +288,19 @@ contract OptionRegistry is Ownable {
    }
 
    function getIssuanceHash(Types.OptionSeries memory _series) public pure returns (bytes32) {
-     return getIssuanceHash(_series.underlying, _series.strikeAsset, _series.expiration, _series.flavor, _series.strike);
+     return getIssuanceHash(_series.underlying, _series.strikeAsset, _series.collateral, _series.expiration, _series.flavor, _series.strike);
    }
 
     /**
      * Helper function for computing the hash of a given issuance.
      */
-    function getIssuanceHash(address underlying, address strikeAsset, uint expiration, Types.Flavor flavor, uint strike)
+    function getIssuanceHash(address underlying, address strikeAsset, address collateral, uint expiration, Types.Flavor flavor, uint strike)
       internal
       pure
       returns(bytes32)
     {
       return keccak256(
-         abi.encodePacked(underlying, strikeAsset, expiration, flavor, strike)
+         abi.encodePacked(underlying, strikeAsset, collateral, expiration, flavor, strike)
       );
     }
 
