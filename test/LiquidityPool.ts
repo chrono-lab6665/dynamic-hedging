@@ -38,7 +38,7 @@ import {
 	OTOKEN_FACTORY,
 	USDC_ADDRESS,
 	USDC_OWNER_ADDRESS,
-	WETH_ADDRESS,
+	WETH_ADDRESS
 } from "./constants"
 let usd: MintableERC20
 let weth: WETH
