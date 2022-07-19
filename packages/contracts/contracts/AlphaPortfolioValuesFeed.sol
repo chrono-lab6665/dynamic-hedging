@@ -8,15 +8,23 @@ import "./libraries/Types.sol";
 import "./libraries/BlackScholes.sol";
 import "./libraries/CustomErrors.sol";
 import "./libraries/AccessControl.sol";
+import "./libraries/EnumerableSet.sol";
 
 import "./interfaces/ILiquidityPool.sol";
+
+
+// TODO:
+// - deal with ITM expired options
+// - get the opyn expired price and figure out how to check if a vault was settled
+// - good way to get rfr
+// - add the ability to reduce the size of option positions (for buybacks)
 
 /**
  * @title The PortfolioValuesFeed contract
  * @notice An external adapter Consumer contract that makes requests to obtain portfolio values for different pools
  */
-contract PortfolioValuesFeed is AccessControl {
-
+contract AlphaPortfolioValuesFeed is AccessControl {
+	using EnumerableSet for EnumerableSet.AddressSet;
 	///////////////////////////
 	/// immutable variables ///
 	///////////////////////////
@@ -29,12 +37,10 @@ contract PortfolioValuesFeed is AccessControl {
 		Types.OptionSeries optionSeries;
 		uint256 amount;
 	}
-	// the number of options for a specific series
-	mapping(bytes32 => OptionStores) public hashForSeries;
-	// the series for a specific issuance hash
 
+	mapping(address => OptionStores) public storesForAddress;
 	// series to loop over stored as issuance hashes
-	bytes32[] public seriesToLoop;
+	EnumerableSet.AddressSet internal addressSet;
 	// portfolio values
 	mapping(address => mapping(address => Types.PortfolioValues)) private portfolioValues;
 
@@ -70,9 +76,11 @@ contract PortfolioValuesFeed is AccessControl {
 	event StoresUpdated(
 		Types.OptionSeries optionSeries,
 		uint256 amount,
-		bytes32 issuanceHash
+		address seriesAddress
 	);
 
+	error IncorrectSeriesToRemove();
+	error SeriesNotExpired();
 	/**
 	 * @notice Executes once when a contract is created to initialize state variables
 	 *
@@ -134,13 +142,13 @@ contract PortfolioValuesFeed is AccessControl {
 		int256 _delta;
 		uint256 _callPutsValue;
 		uint256 callPutsValue;
-		uint length = seriesToLoop.length;
+		uint lengthAddy = addressSet.length();
 		// get the spot price
 		uint256 spotPrice = PriceFeed(priceFeed).getNormalizedRate(_underlying, _strikeAsset);
 		uint256 rfr = 0;
-		for (uint i=0; i < length; i++) {
+		for (uint i=0; i < lengthAddy; i++) {
 			// get series
-			OptionStores memory _optionStores = hashForSeries[seriesToLoop[i]];
+			OptionStores memory _optionStores = storesForAddress[addressSet.at(i)];
 			// get the vol
 			uint256 vol = VolatilityFeed(volFeed).getImpliedVolatility(
 				_optionStores.optionSeries.isPut, 
@@ -157,7 +165,7 @@ contract PortfolioValuesFeed is AccessControl {
 				rfr, 
 				_optionStores.optionSeries.isPut
 				);
-			// increment the deltas and value
+				// increment the deltas and value
 			delta -= _delta * int256(_optionStores.amount) / 1e18;
 			callPutsValue += _callPutsValue * _optionStores.amount / 1e18;
 		}
@@ -183,25 +191,52 @@ contract PortfolioValuesFeed is AccessControl {
 	 */
 	function updateStores(
 		Types.OptionSeries memory _optionSeries,
-		uint256 _amount
+		uint256 _amount,
+		address _seriesAddress
 	) external {
 		_isHandler();
-		// make a hash for the series and store it somewhere
-		bytes32 issuanceHash = getIssuanceHash(_optionSeries);
-		// if the hash doesnt exist in the map then put it in the array and increment it
-		if (hashForSeries[issuanceHash].amount == 0) {
+		if (addressSet.contains(_seriesAddress)) {
 			// maybe store them by expiry instead
-			seriesToLoop.push(issuanceHash);
-			hashForSeries[issuanceHash] = OptionStores(
-				_optionSeries,
-				_amount
-			);
+			addressSet.add(_seriesAddress);
+			storesForAddress[_seriesAddress] = OptionStores(_optionSeries, _amount);
 		} else {
-			// increment the amount for series
-			hashForSeries[issuanceHash].amount += _amount;
+			storesForAddress[_seriesAddress].amount += _amount;
 		}
 
-		emit StoresUpdated(_optionSeries, _amount, issuanceHash);
+		emit StoresUpdated(_optionSeries, _amount, _seriesAddress);
+	}
+
+	function syncLooper() external {
+		_isKeeper();
+		uint lengthAddy = addressSet.length();
+		address[] memory addyList;
+		uint n;
+		// need to figure out a way to loop through the array and remove addresses that have expired from the list making sure to replace them
+		for (uint i; i < lengthAddy; i++) {
+			if(storesForAddress[addressSet.at(i)].optionSeries.expiration > block.timestamp) {
+				addyList[n] = addressSet.at(i);
+				n++;
+			}
+		}
+		lengthAddy = addyList.length;
+		for  (uint j; j < lengthAddy; j++) {
+			_cleanLooper(addyList[j]);
+		}
+	}
+
+	function cleanLooperManually(uint256 index, address _series) public {
+		_isKeeper();
+		address series = addressSet.at(index);
+		if (series != _series) {revert IncorrectSeriesToRemove();}
+		if (storesForAddress[_series].optionSeries.expiration < block.timestamp) {revert SeriesNotExpired();}
+		_cleanLooper(_series);
+	}
+
+	function _cleanLooper(address _series) internal {
+		// clean out the address
+		addressSet.remove(_series);
+		// delete the stores
+		delete storesForAddress[_series];
 	}
 
 	/////////////////////////////////////////////
@@ -231,32 +266,6 @@ contract PortfolioValuesFeed is AccessControl {
 		return portfolioValues[underlying][strike];
 	}
 
-	function getIssuanceHash(Types.OptionSeries memory _series) public pure returns (bytes32) {
-		return
-			getIssuanceHash(
-				_series.underlying,
-				_series.strikeAsset,
-				_series.collateral,
-				_series.expiration,
-				_series.isPut,
-				_series.strike
-			);
-	}
-
-	/**
-	 * Helper function for computing the hash of a given issuance.
-	 */
-	function getIssuanceHash(
-		address underlying,
-		address strikeAsset,
-		address collateral,
-		uint256 expiration,
-		bool isPut,
-		uint256 strike
-	) internal pure returns (bytes32) {
-		return
-			keccak256(abi.encodePacked(underlying, strikeAsset, collateral, expiration, isPut, strike));
-	}
 
 	/// @dev keepers, managers or governors can access
 	function _isKeeper() internal view {
