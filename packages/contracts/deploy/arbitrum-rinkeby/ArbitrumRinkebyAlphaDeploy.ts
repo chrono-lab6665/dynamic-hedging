@@ -205,25 +205,13 @@ export async function deploySystem(deployer: Signer, chainlinkOracleAddress: str
 			console.log("Authority contract already verified")
 		}
 	}
-	// const customErrorsFactory = await ethers.getContractFactory("CustomErrors")
-	// const customErrors = (await customErrorsFactory.deploy()) as CustomErrors
-	// console.log("customErrors deployed")
 
-	// try {
-	// 	await hre.run("verify:verify", {
-	// 		address: customErrors.address,
-	// 		constructorArguments: []
-	// 	})
-	// 	console.log("customErrors verified")
-	// } catch (err: any) {
-	// 	if (err.message.includes("Reason: Already Verified")) {
-	// 		console.log("customErrors contract already verified")
-	// 	}
-	// }
-
-	const normDistFactory = await ethers.getContractFactory("NormalDist", {
-		libraries: {}
-	})
+	const normDistFactory = await ethers.getContractFactory(
+		"contracts/libraries/NormalDist.sol:NormalDist",
+		{
+			libraries: {}
+		}
+	)
 	const normDist = (await normDistFactory.deploy()) as NormalDist
 	console.log("normal dist deployed")
 
@@ -239,11 +227,14 @@ export async function deploySystem(deployer: Signer, chainlinkOracleAddress: str
 		}
 	}
 
-	const blackScholesFactory = await ethers.getContractFactory("BlackScholes", {
-		libraries: {
-			NormalDist: normDist.address
+	const blackScholesFactory = await ethers.getContractFactory(
+		"contracts/libraries/BlackScholes.sol:BlackScholes",
+		{
+			libraries: {
+				NormalDist: normDist.address
+			}
 		}
-	})
+	)
 	const blackScholes = (await blackScholesFactory.deploy()) as BlackScholes
 	console.log("BS deployed")
 
@@ -305,25 +296,6 @@ export async function deploySystem(deployer: Signer, chainlinkOracleAddress: str
 
 	console.log("volFeed verified")
 
-	type int7 = [
-		BigNumberish,
-		BigNumberish,
-		BigNumberish,
-		BigNumberish,
-		BigNumberish,
-		BigNumberish,
-		BigNumberish
-	]
-	type number7 = [number, number, number, number, number, number, number]
-	const coefInts: number7 = [
-		1.42180236, 0, -0.08626792, 0.07873822, 0.00650549, 0.02160918, -0.1393287
-	]
-	//@ts-ignore
-	const coefs: int7 = coefInts.map(x => toWei(x.toString()))
-	await volFeed.setVolatilitySkew(coefs, true)
-	await volFeed.setVolatilitySkew(coefs, false)
-	console.log("vol feed skews set")
-
 	/* ********* Alpha contract - ********* */
 	const portfolioValuesFeedFactory = await ethers.getContractFactory("AlphaPortfolioValuesFeed", {
 		libraries: {
@@ -338,13 +310,7 @@ export async function deploySystem(deployer: Signer, chainlinkOracleAddress: str
 	try {
 		await hre.run("verify:verify", {
 			address: portfolioValuesFeed.address,
-			constructorArguments: [
-				deployerAddress,
-				utils.formatBytes32String("jobId"),
-				toWei("1"),
-				linkTokenAddress,
-				authority.address
-			]
+			constructorArguments: [authority.address]
 		})
 
 		console.log("portfolio values feed verified")
