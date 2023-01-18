@@ -49,13 +49,13 @@ const minCallStrikePrice = utils.parseEther("500")
 const maxCallStrikePrice = utils.parseEther("5000")
 const minPutStrikePrice = utils.parseEther("500")
 const maxPutStrikePrice = utils.parseEther("5000")
-const bidAskSpread = toWei("0.05")
+const bidAskSpread = toWei("0.02")
 
 const liquidityPoolTokenName = "Rysk DHV ETH/USDC"
 const liquidityPoolTokenTicker = "ryUSDC-ETH"
 
 // one week in seconds
-const minExpiry = 86400 * 7
+const minExpiry = 86400 * 1
 // 90 days in seconds
 const maxExpiry = 86400 * 90
 
@@ -128,7 +128,7 @@ async function main() {
 	contractAddresses["arbitrumGoerli"]["liquidityPool"] = liquidityPool.address
 	contractAddresses["arbitrumGoerli"]["authority"] = authority.address
 	contractAddresses["arbitrumGoerli"]["portfolioValuesFeed"] = portfolioValuesFeed.address
-	contractAddresses["arbitrumGoerli"]["optionHandler"] = handler.address
+	contractAddresses["arbitrumGoerli"]["alphaOptionHandler"] = handler.address
 	contractAddresses["arbitrumGoerli"]["opynInteractions"] = interactions.address
 	contractAddresses["arbitrumGoerli"]["normDist"] = normDist.address
 	contractAddresses["arbitrumGoerli"]["BlackScholes"] = blackScholes.address
@@ -158,7 +158,7 @@ async function main() {
 		optionsCompute: optionsCompute.address,
 		accounting: accounting.address,
 		uniswapV3HedgingReactor: uniswapV3HedgingReactor.address,
-		perpHedgingReactor: perpHedgingReactor.address
+		perpHedgingReactor: perpHedgingReactor.address,
 	})
 	console.log(contractAddresses)
 }
