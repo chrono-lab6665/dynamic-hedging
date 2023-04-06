@@ -1,9 +1,6 @@
 import type { ChangeEvent } from "react";
 
-import type {
-  AddressesRequired,
-  AddressesRequiredVaultSell,
-} from "../Shared/types";
+import type { AddressesRequired } from "../Shared/types";
 
 import dayjs from "dayjs";
 import LocalizedFormat from "dayjs/plugin/localizedFormat";
@@ -24,14 +21,11 @@ import { getButtonProps } from "../Shared/utils/getButtonProps";
 import {
   approveAllowance,
   closeLong,
-  sell,
   vaultSell,
 } from "../Shared/utils/transactions";
 import { Pricing } from "./components/Pricing";
 import { usePositionData } from "./hooks/usePositionData";
 import { useVaultData } from "./hooks/useVaultData";
-import { BigNumber } from "ethers";
-import { getContractAddress } from "../../../../utils/helpers";
 import { useSearchParams } from "react-router-dom";
 
 dayjs.extend(LocalizedFormat);
@@ -126,35 +120,6 @@ export const CloseOptionModal = () => {
 
   const collateralToRemove = collateralPerOption.mul(amountToClose || 0);
 
-  const handleVaultClose = async () => {
-    setTransactionPending(true);
-
-    try {
-      if (addresses.token && addresses.user) {
-        const amount = toRysk(amountToClose);
-
-        const hash = await vaultSell(
-          {
-            ...addresses,
-            vaultId: BigNumber.from(searchParams.get("vault")),
-            collateralAsset: getContractAddress("USDC"),
-          } as AddressesRequiredVaultSell,
-          amount,
-          refresh,
-          collateralToRemove
-        );
-
-        if (hash) {
-          setTransactionPending(false);
-          handleTransactionSuccess(hash, "Sale");
-        }
-      }
-    } catch (error) {
-      setTransactionPending(false);
-      notifyFailure(error);
-    }
-  };
-
   return (
     <Modal>
       <Header>{`Sell Position`}</Header>
@@ -201,9 +166,7 @@ export const CloseOptionModal = () => {
               transactionPending,
               allowance.approved,
               handleApprove,
-              searchParams.get("ref") === "close"
-                ? handleSell
-                : handleVaultClose
+              handleSell
             )}
           />
         </AnimatePresence>
