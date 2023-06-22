@@ -126,8 +126,6 @@ describe("GMX Hedging Reactor", () => {
 			deployer
 		)) as PriceFeed
 
-		// await liquidityPool.setHedgingReactorAddress(usdcAddress)
-
 		expect(liquidityPool).to.have.property("setHedgingReactorAddress")
 		expect(liquidityPool).to.have.property("rebalancePortfolioDelta")
 		expect(await liquidityPool.collateralAllocated()).to.not.eq(0)
